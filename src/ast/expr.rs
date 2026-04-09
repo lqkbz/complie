@@ -189,11 +189,22 @@ impl FnCall {
     }
 }
 
+/// A type-cast expression, e.g. `x as f32` or `half as i32`.
+#[derive(Debug, Clone)]
+pub struct CastExpr {
+    /// The expression being cast.
+    pub expr: Box<ExprUnit>,
+    /// The target type to cast to.
+    pub target_type: Box<super::types::TypeSpecifier>,
+}
+
 /// The inner representation of a leaf expression unit.
 #[derive(Debug, Clone)]
 pub enum ExprUnitInner {
     /// An integer literal.
     Num(i32),
+    /// A floating-point literal, e.g. `3.14`, `.5`.
+    Float(f32),
     /// A simple variable identifier.
     Id(String),
     /// A parenthesised arithmetic sub-expression.
@@ -206,6 +217,8 @@ pub enum ExprUnitInner {
     MemberExpr(Box<MemberExpr>),
     /// A reference to a variable, e.g. `&x`.
     Reference(String),
+    /// A type-cast expression, e.g. `x as f32`.
+    Cast(Box<CastExpr>),
 }
 
 /// An expression unit — the leaf node of arithmetic expressions — paired

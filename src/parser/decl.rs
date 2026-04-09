@@ -190,6 +190,36 @@ impl<'a> ParseContext<'a> {
                         inner: ast::TypeSpecifierInner::Reference(Box::new(inner_ts)),
                     }));
                 }
+                Rule::array_type => {
+                    // An array type: `[inner_type; len]`, supports nesting.
+                    let arr_children: Vec<_> = child.clone().into_inner().collect();
+                    let inner_ts_pair = arr_children
+                        .iter()
+                        .find(|c| c.as_rule() == Rule::type_spec)
+                        .expect("array_type must have inner type_spec");
+                    let len_pair = arr_children
+                        .iter()
+                        .find(|c| c.as_rule() == Rule::num)
+                        .expect("array_type must have num");
+                    let inner_ts = self
+                        .parse_type_spec(inner_ts_pair.clone())?
+                        .expect("array_type inner type_spec must not be empty");
+                    let len = parse_num(len_pair.clone())? as usize;
+                    return Ok(Some(ast::TypeSpecifier {
+                        pos,
+                        inner: ast::TypeSpecifierInner::Array {
+                            inner: Box::new(inner_ts),
+                            len,
+                        },
+                    }));
+                }
+                Rule::kw_f32 => {
+                    // Built-in floating-point type.
+                    return Ok(Some(ast::TypeSpecifier {
+                        pos,
+                        inner: ast::TypeSpecifierInner::BuiltIn(ast::BuiltIn::Float),
+                    }));
+                }
                 Rule::kw_i32 => {
                     // Built-in integer type.
                     return Ok(Some(ast::TypeSpecifier {

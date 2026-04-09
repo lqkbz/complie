@@ -127,3 +127,14 @@ pub(crate) fn parse_num(pair: Pair) -> ParseResult<i32> {
         source,
     })
 }
+
+/// Parses a floating-point literal from a `float_literal` parse-tree node.
+///
+/// Reads the raw text of `pair` and parses it as an `f32`.  Returns a
+/// [`Error::Grammar`] if the text cannot be parsed (which should not occur
+/// if the grammar is correct).
+pub(crate) fn parse_float(pair: Pair) -> ParseResult<f32> {
+    pair.as_str()
+        .parse::<f32>()
+        .map_err(|_| grammar_error("float_literal", &pair))
+}

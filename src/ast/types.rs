@@ -11,20 +11,29 @@ pub type Pos = usize;
 /// Built-in primitive types supported by the language.
 #[derive(Debug, Clone)]
 pub enum BuiltIn {
-    /// The 32-bit signed integer type (`int`).
+    /// The 32-bit signed integer type (`i32`).
     Int,
+    /// The 32-bit floating-point type (`f32`).
+    Float,
 }
 
 /// The inner representation of a type specifier, distinguishing between
 /// built-in primitives, user-defined composite types, and reference types.
 #[derive(Debug, Clone)]
 pub enum TypeSpecifierInner {
-    /// A primitive type such as `int`.
+    /// A primitive type such as `i32` or `f32`.
     BuiltIn(BuiltIn),
     /// A user-defined struct or composite type, identified by name.
     Composite(String),
-    /// A reference to another type specifier (e.g., `&int`).
+    /// A reference to another type specifier (e.g., `&[i32]`).
     Reference(Box<TypeSpecifier>),
+    /// A fixed-length array type, e.g. `[i32; 4]` or `[[i32; 4]; 3]`.
+    Array {
+        /// The element type (may itself be an array for multi-dimensional arrays).
+        inner: Box<TypeSpecifier>,
+        /// The number of elements.
+        len: usize,
+    },
 }
 
 /// A fully-annotated type specifier, pairing the type's inner representation

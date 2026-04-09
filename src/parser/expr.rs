@@ -1,6 +1,6 @@
 use crate::ast;
 
-use super::common::{get_pos, grammar_error, parse_num, Pair, ParseResult, Rule};
+use super::common::{get_pos, grammar_error, parse_float, parse_num, Pair, ParseResult, Rule};
 use super::ParseContext;
 
 impl<'a> ParseContext<'a> {
@@ -354,7 +354,7 @@ impl<'a> ParseContext<'a> {
 
     /// Parses an `arith_term` node into a boxed [`ast::ArithExpr`].
     ///
-    /// An arithmetic term is a sequence of `expr_unit` nodes optionally
+    /// An arithmetic term is a sequence of `cast_expr` nodes optionally
     /// combined with multiplicative operators (`*`, `/`).  The method builds a
     /// left-associative tree of [`ast::ArithBiOpExpr`] nodes.
     ///
@@ -368,8 +368,8 @@ impl<'a> ParseContext<'a> {
             return Err(grammar_error("arith_term", &pair_for_error));
         }
 
-        // Seed the accumulator with the first expression unit.
-        let first_unit = self.parse_expr_unit(inner_pairs[0].clone())?;
+        // Seed the accumulator with the first cast expression.
+        let first_unit = self.parse_cast_expr(inner_pairs[0].clone())?;
         let mut expr = Box::new(ast::ArithExpr {
             pos: first_unit.pos,
             inner: ast::ArithExprInner::ExprUnit(first_unit),
@@ -380,7 +380,7 @@ impl<'a> ParseContext<'a> {
         while i < inner_pairs.len() {
             if inner_pairs[i].as_rule() == Rule::arith_mul_op {
                 let op = self.parse_arith_mul_op(inner_pairs[i].clone())?;
-                let right_unit = self.parse_expr_unit(inner_pairs[i + 1].clone())?;
+                let right_unit = self.parse_cast_expr(inner_pairs[i + 1].clone())?;
                 let right = Box::new(ast::ArithExpr {
                     pos: right_unit.pos,
                     inner: ast::ArithExprInner::ExprUnit(right_unit),
@@ -401,6 +401,43 @@ impl<'a> ParseContext<'a> {
         }
 
         Ok(expr)
+    }
+
+    /// Parses a `cast_expr` node into a boxed [`ast::ExprUnit`].
+    ///
+    /// A cast expression is an `expr_unit` optionally followed by `as type_spec`.
+    /// When no cast is present the inner `expr_unit` is returned directly.
+    /// When a cast is present, a [`ast::ExprUnitInner::Cast`] node is returned.
+    ///
+    /// # Arguments
+    /// * `pair` – the `cast_expr` parse-tree node.
+    fn parse_cast_expr(&self, pair: Pair) -> ParseResult<Box<ast::ExprUnit>> {
+        let pos = get_pos(&pair);
+        let inner_pairs: Vec<_> = pair.into_inner().collect();
+
+        // The first child is always the expr_unit.
+        let expr_unit = self.parse_expr_unit(inner_pairs[0].clone())?;
+
+        // Look for a type_spec child (present only when `as` was used).
+        let type_spec_pair = inner_pairs
+            .iter()
+            .find(|p| p.as_rule() == Rule::type_spec);
+
+        if let Some(ts_pair) = type_spec_pair {
+            let target_type = self
+                .parse_type_spec(ts_pair.clone())?
+                .expect("cast target type must not be empty");
+            Ok(Box::new(ast::ExprUnit {
+                pos,
+                inner: ast::ExprUnitInner::Cast(Box::new(ast::CastExpr {
+                    expr: expr_unit,
+                    target_type: Box::new(target_type),
+                })),
+            }))
+        } else {
+            // No cast — return the inner expression unit unchanged.
+            Ok(expr_unit)
+        }
     }
 
     /// Parses an `arith_add_op` node into an [`ast::ArithBiOp`] additive variant.
@@ -469,6 +506,18 @@ impl<'a> ParseContext<'a> {
             .cloned()
             .collect();
 
+        // `-<float_literal>` — negated float literal (must precede `-<num>`).
+        if filtered.len() == 2
+            && filtered[0].as_rule() == Rule::op_sub
+            && filtered[1].as_rule() == Rule::float_literal
+        {
+            let f = parse_float(filtered[1].clone())?;
+            return Ok(Box::new(ast::ExprUnit {
+                pos,
+                inner: ast::ExprUnitInner::Float(-f),
+            }));
+        }
+
         // `-<num>` — negated integer literal.
         if filtered.len() == 2
             && filtered[0].as_rule() == Rule::op_sub
@@ -486,6 +535,15 @@ impl<'a> ParseContext<'a> {
             return Ok(Box::new(ast::ExprUnit {
                 pos,
                 inner: ast::ExprUnitInner::ArithExpr(self.parse_arith_expr(filtered[0].clone())?),
+            }));
+        }
+
+        // `<float_literal>` — float literal (must precede `<num>` check).
+        if filtered.len() == 1 && filtered[0].as_rule() == Rule::float_literal {
+            let f = parse_float(filtered[0].clone())?;
+            return Ok(Box::new(ast::ExprUnit {
+                pos,
+                inner: ast::ExprUnitInner::Float(f),
             }));
         }
 

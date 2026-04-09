@@ -604,6 +604,8 @@ impl<'ir> FunctionGenerator<'ir> {
             ast::ExprUnitInner::Reference(id) => {
                 return self.handle_reference_expr(id);
             }
+            ast::ExprUnitInner::Float(_) => todo!("float in IR gen"),
+            ast::ExprUnitInner::Cast(_) => todo!("cast in IR gen"),
         }?;
 
         Ok(match operand.dtype() {

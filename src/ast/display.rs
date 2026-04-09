@@ -12,24 +12,26 @@ use super::tree::DisplayAsTree;
 use super::types::*;
 use std::fmt::{Display, Error, Formatter};
 
-/// Formats a built-in type as its source-level keyword (e.g., `int`).
+/// Formats a built-in type as its source-level keyword (`int` or `f32`).
 impl Display for BuiltIn {
     fn fmt(&self, f: &mut Formatter<'_>) -> Result<(), Error> {
         match self {
-            BuiltIn::Int => write!(f, "int"),
+            BuiltIn::Int => write!(f, "i32"),
+            BuiltIn::Float => write!(f, "f32"),
         }
     }
 }
 
 /// Formats a type-specifier inner node:
-/// built-ins use their keyword, composites use their name, and
-/// references are wrapped in `&[…]`.
+/// built-ins use their keyword, composites use their name,
+/// references are wrapped in `&[…]`, and arrays use `[type; len]`.
 impl Display for TypeSpecifierInner {
     fn fmt(&self, f: &mut Formatter<'_>) -> Result<(), Error> {
         match self {
             TypeSpecifierInner::BuiltIn(b) => write!(f, "{}", b),
             TypeSpecifierInner::Composite(name) => write!(f, "{}", name),
             TypeSpecifierInner::Reference(inner) => write!(f, "&[{}]", inner.inner),
+            TypeSpecifierInner::Array { inner, len } => write!(f, "[{}; {}]", inner.inner, len),
         }
     }
 }
@@ -252,12 +254,14 @@ impl Display for ExprUnitInner {
     fn fmt(&self, f: &mut Formatter<'_>) -> Result<(), Error> {
         match self {
             ExprUnitInner::Num(n) => write!(f, "{}", n),
+            ExprUnitInner::Float(v) => write!(f, "{}", v),
             ExprUnitInner::Id(id) => write!(f, "{}", id),
             ExprUnitInner::ArithExpr(a) => write!(f, "{}", a),
             ExprUnitInner::FnCall(fc) => write!(f, "{}", fc),
             ExprUnitInner::ArrayExpr(ae) => write!(f, "{}", ae),
             ExprUnitInner::MemberExpr(me) => write!(f, "{}", me),
             ExprUnitInner::Reference(id) => write!(f, "&{}", id),
+            ExprUnitInner::Cast(c) => write!(f, "({} as {})", c.expr, c.target_type),
         }
     }
 }
